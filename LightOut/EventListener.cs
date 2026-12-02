@@ -37,6 +37,13 @@ namespace LightOut
 
         bool right = true;
 
+        // When a level starts mid-song (practice mode / seeking), the game replays every light
+        // event before the start point in a single frame so the lighting state is correct.
+        // Events older than this (seconds behind the song time) are treated as catch-up and are
+        // not forwarded one by one, otherwise the arduino gets flooded with the whole map's lights.
+        const float CatchUpTolerance = 0.1f;
+        private bool _chromaColorPending;
+
         public EventListener(BeatmapCallbacksController callbacksController, ColorManager colorManager, BeatmapObjectManager beatmapObjectManager, IGamePause gamePause)
         {
             Ec = callbacksController;
@@ -58,6 +65,7 @@ namespace LightOut
             _activeListener = this;
 
             _gamePause.didPauseEvent += OnGamePaused;
+            Ec.didProcessAllCallbacksThisFrameEvent += OnCallbacksProcessed;
 
             if (Settings.instance.eventChoice == "noteCuts")
             {
@@ -100,6 +108,7 @@ namespace LightOut
         public void Dispose()
         {
             _gamePause.didPauseEvent -= OnGamePaused;
+            Ec.didProcessAllCallbacksThisFrameEvent -= OnCallbacksProcessed;
             if (_noteCutSubscribed)
                 _spawnController.noteWasCutEvent -= OnNoteCut;
             if (_eventCallback != null)
@@ -116,7 +125,18 @@ namespace LightOut
 
         int lastEventNumber = 0;
 
-        internal static void ApplyActualChromaColors(Color[] colors)
+        private bool IsCatchUpEvent(float eventTime) => eventTime < Ec.songTime - CatchUpTolerance;
+
+        private void OnCallbacksProcessed()
+        {
+            // Send only the final Chroma color reached after a catch-up burst.
+            if (!_chromaColorPending || !Active)
+                return;
+            _chromaColorPending = false;
+            SendColorToArduino(Settings.arduinoPort);
+        }
+
+        internal static void ApplyActualChromaColors(Color[] colors, float eventTime)
         {
             EventListener listener = _activeListener;
             if (listener == null || colors == null || colors.Length == 0 || !Active)
@@ -132,6 +152,13 @@ namespace LightOut
             listener.redRight = Mathf.Clamp(Mathf.RoundToInt(secondary.r * 255f), 0, 255);
             listener.greenRight = Mathf.Clamp(Mathf.RoundToInt(secondary.g * 255f), 0, 255);
             listener.blueRight = Mathf.Clamp(Mathf.RoundToInt(secondary.b * 255f), 0, 255);
+
+            if (listener.IsCatchUpEvent(eventTime))
+            {
+                listener._chromaColorPending = true; //Sent once at the end of the frame
+                return;
+            }
+            listener._chromaColorPending = false;
             listener.SendColorToArduino(Settings.arduinoPort);
         }
 
@@ -139,6 +166,8 @@ namespace LightOut
         {
             int Event;
             int value = Data.value;
+            if (IsCatchUpEvent(Data.time))
+                return; //Skip events replayed when starting mid-song
             Int32.TryParse(Data.basicBeatmapEventType.ToString().Replace("Event", ""), out Event);
             if (value < 2000000000)
             {
@@ -404,7 +433,7 @@ namespace LightOut
                         Plugin.log.Info("Received Chroma light color update.");
                         _loggedColorEvent = true;
                     }
-                    EventListener.ApplyActualChromaColors(colors);
+                    EventListener.ApplyActualChromaColors(colors, __0.time);
                 }
             }
             catch (Exception e) { Plugin.log.Warn("Could not read Chroma's applied light colors: " + e.Message); }

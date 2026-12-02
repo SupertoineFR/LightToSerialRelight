@@ -81,7 +81,7 @@ void loop() {
     case 0: Blackout(); break;
     case 1: StaticPalette(); break;   // Received static palette from PC
     case 10: StaticPalette(); break;
-    case 20: StaticPalette(); break;  // '#' command - lobby / static
+    case 20: LobbyEffect(); break;    // '#' command - lobby breathing (blue <-> cyan)
     case 21: RightTurnOn(); break;    // 'q' command
     case 22: LeftTurnOn(); break;     // 'w' command
     case 23: ScrollEffect(primaryColorPalette); break;    // 'e' - scrolling, stays on
@@ -190,6 +190,18 @@ void TurnOff() {
 void Blackout() {
   currentPalette = CRGBPalette16(CRGB::Black);
   FastLED.setBrightness(0);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// LOBBY EFFECT: breathing blue <-> cyan
+///////////////////////////////////////////////////////////////////////////////
+
+void LobbyEffect() {
+  currentBlending = NOBLEND;
+  FastLED.setBrightness(SelectedBRIGHTNESS);
+
+  // Solid cyan lobby color
+  fill_solid(leds, NUM_LEDS, CRGB::Cyan);
 }
 
 void SetupBSPalettes() {

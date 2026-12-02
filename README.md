@@ -45,7 +45,7 @@ The strip starts with this pattern: Green for 8 LEDs, Red for 8 LEDs, and then B
 
 The LED on pin 13 also starts blinking at 200ms, that means that it's waiting for the first command. 
 
-Default baudrate is 115200. The baudrate selected in the game settings must match `Serial.begin(...)` in `LedMainSerial.ino`. After selecting your port in game setting (you can find which one in Arduino IDE) and clicking **apply** the LED strip should start with a yellow block (8 LEDs iirc) moving back and forth. This effect shows up whenever you're in the lobby.
+Default baudrate is 115200. The baudrate selected in the game settings must match `Serial.begin(...)` in `LedMainSerial.ino`. After selecting your port in game setting (you can find which one in Arduino IDE) and clicking **apply** the LED strip should start breathing between blue and cyan. This effect shows up whenever you're in the lobby.
 
 If it does not change from the default pattern, and the LED on pin 13 (look at the arduino) doesn't stop blinking, make sure you have the correct settings ingame (port and baud rate).
 
